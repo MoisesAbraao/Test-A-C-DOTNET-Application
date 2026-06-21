@@ -1,0 +1,147 @@
+@model AddressFormViewModel
+@{
+    ViewData["Title"] = "Novo Endereço";
+}
+
+<div class="row justify-content-center">
+    <div class="col-lg-8">
+        <div class="card border-0 shadow-sm">
+            <div class="card-header bg-primary text-white py-3">
+                <h5 class="mb-0 fw-semibold">
+                    <i class="bi bi-plus-circle me-2"></i>Novo Endereço
+                </h5>
+            </div>
+            <div class="card-body p-4">
+                <form asp-action="Create" method="post" id="formEndereco">
+                    <div asp-validation-summary="ModelOnly" class="alert alert-danger py-2 small"></div>
+
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-4">
+                            <label asp-for="Cep" class="form-label fw-semibold">CEP</label>
+                            <div class="input-group">
+                                <input asp-for="Cep" class="form-control" id="cep"
+                                       placeholder="00000-000" maxlength="9" />
+                                <button type="button" class="btn btn-outline-secondary" id="btnBuscarCep"
+                                        title="Buscar endereço pelo CEP">
+                                    <i class="bi bi-search"></i>
+                                </button>
+                            </div>
+                            <span asp-validation-for="Cep" class="text-danger small"></span>
+                            <div id="cepFeedback" class="small mt-1"></div>
+                        </div>
+                        <div class="col-md-6">
+                            <label asp-for="Logradouro" class="form-label fw-semibold">Logradouro</label>
+                            <input asp-for="Logradouro" class="form-control" id="logradouro" />
+                            <span asp-validation-for="Logradouro" class="text-danger small"></span>
+                        </div>
+                        <div class="col-md-2">
+                            <label asp-for="Numero" class="form-label fw-semibold">Número</label>
+                            <input asp-for="Numero" class="form-control" id="numero" />
+                            <span asp-validation-for="Numero" class="text-danger small"></span>
+                        </div>
+                    </div>
+
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-6">
+                            <label asp-for="Complemento" class="form-label fw-semibold">
+                                Complemento <small class="text-muted fw-normal">(opcional)</small>
+                            </label>
+                            <input asp-for="Complemento" class="form-control" id="complemento"
+                                   placeholder="Apto, Bloco, Sala..." />
+                        </div>
+                        <div class="col-md-6">
+                            <label asp-for="Bairro" class="form-label fw-semibold">Bairro</label>
+                            <input asp-for="Bairro" class="form-control" id="bairro" />
+                            <span asp-validation-for="Bairro" class="text-danger small"></span>
+                        </div>
+                    </div>
+
+                    <div class="row g-3 mb-4">
+                        <div class="col-md-9">
+                            <label asp-for="Cidade" class="form-label fw-semibold">Cidade</label>
+                            <input asp-for="Cidade" class="form-control" id="cidade" />
+                            <span asp-validation-for="Cidade" class="text-danger small"></span>
+                        </div>
+                        <div class="col-md-3">
+                            <label asp-for="Uf" class="form-label fw-semibold">UF</label>
+                            <input asp-for="Uf" class="form-control text-uppercase" id="uf" maxlength="2" />
+                            <span asp-validation-for="Uf" class="text-danger small"></span>
+                        </div>
+                    </div>
+
+                    <div class="d-flex gap-2">
+                        <button type="submit" class="btn btn-primary px-4">
+                            <i class="bi bi-check-circle me-1"></i>Salvar
+                        </button>
+                        <a asp-action="Index" class="btn btn-secondary px-4">
+                            <i class="bi bi-arrow-left me-1"></i>Voltar
+                        </a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+    const cepInput = document.getElementById('cep');
+    const btn = document.getElementById('btnBuscarCep');
+    const feedback = document.getElementById('cepFeedback');
+
+    cepInput.addEventListener('input', () => {
+        let v = cepInput.value.replace(/\D/g, '');
+        if (v.length > 5) v = v.slice(0, 5) + '-' + v.slice(5, 8);
+        cepInput.value = v;
+    });
+
+    cepInput.addEventListener('keydown', e => {
+        if (e.key === 'Enter') { e.preventDefault(); buscarCep(); }
+    });
+
+    btn.addEventListener('click', buscarCep);
+
+    async function buscarCep() {
+        const cep = cepInput.value;
+        if (cep.replace(/\D/g, '').length !== 8) {
+            setFeedback('Digite um CEP com 8 dígitos.', 'danger');
+            return;
+        }
+
+        setLoading(true);
+        setFeedback('', '');
+
+        try {
+            const res = await fetch(`/Addresses/BuscarCep?cep=${encodeURIComponent(cep)}`);
+            const data = await res.json();
+
+            if (data.sucesso) {
+                document.getElementById('logradouro').value = data.logradouro;
+                document.getElementById('complemento').value = data.complemento;
+                document.getElementById('bairro').value = data.bairro;
+                document.getElementById('cidade').value = data.cidade;
+                document.getElementById('uf').value = data.uf.toUpperCase();
+                setFeedback('Endereço encontrado!', 'success');
+                document.getElementById('numero').focus();
+            } else {
+                setFeedback(data.mensagem || 'CEP não encontrado.', 'danger');
+            }
+        } catch {
+            setFeedback('Erro ao buscar CEP. Verifique sua conexão.', 'danger');
+        } finally {
+            setLoading(false);
+        }
+    }
+
+    function setLoading(loading) {
+        btn.disabled = loading;
+        btn.innerHTML = loading
+            ? '<span class="spinner-border spinner-border-sm"></span>'
+            : '<i class="bi bi-search"></i>';
+    }
+
+    function setFeedback(msg, type) {
+        feedback.innerHTML = msg ? `<span class="text-${type}">${msg}</span>` : '';
+    }
+</script>
+}
